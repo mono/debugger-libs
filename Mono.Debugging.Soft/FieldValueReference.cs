@@ -37,7 +37,7 @@ namespace Mono.Debugging.Soft
 {
 	public class FieldValueReference: SoftValueReference
 	{
-		FieldInfoMirror field;
+		FieldInfoMirror fieldInfo;
 		object obj;
 		TypeMirror declaringType;
 		ObjectValueFlags flags;
@@ -51,7 +51,7 @@ namespace Mono.Debugging.Soft
 		
 		public FieldValueReference (EvaluationContext ctx, FieldInfoMirror field, object obj, TypeMirror declaringType, string vname, ObjectValueFlags vflags, FieldReferenceBatch batch = null): base (ctx)
 		{
-			this.field = field;
+			this.fieldInfo = field;
 			this.obj = obj;
 			this.declaringType = declaringType;
 			this.vname = vname;
@@ -105,19 +105,19 @@ namespace Mono.Debugging.Soft
 
 		public override string Name {
 			get {
-				return vname ?? field.Name;
+				return vname ?? fieldInfo.Name;
 			}
 		}
 
 		public override object Type {
 			get {
-				return field.FieldType;
+				return fieldInfo.FieldType;
 			}
 		}
 		
 		public override object DeclaringType {
 			get {
-				return field.DeclaringType;
+				return fieldInfo.DeclaringType;
 			}
 		}
 
@@ -127,17 +127,17 @@ namespace Mono.Debugging.Soft
 					// If the type hasn't already been loaded, invoke the .cctor() for types w/ the BeforeFieldInit attribute.
 					Context.Adapter.ForceLoadType (Context, declaringType);
 
-					return declaringType.GetValue (field, ((SoftEvaluationContext)Context).Thread);
+					return declaringType.GetValue (fieldInfo, ((SoftEvaluationContext)Context).Thread);
 				} else if (obj is ObjectMirror) {
 					if (batch != null)
-						return batch.GetValue (field);
-					return ((ObjectMirror)obj).GetValue (field);
+						return batch.GetValue (fieldInfo);
+					return ((ObjectMirror)obj).GetValue (fieldInfo);
 				} else if (obj is StructMirror) {
 					StructMirror sm = (StructMirror)obj;
 					int idx = 0;
 					foreach (FieldInfoMirror f in sm.Type.GetFields ()) {
 						if (f.IsStatic) continue;
-						if (f == field)
+						if (f == fieldInfo)
 							break;
 						idx++;
 					}
@@ -145,31 +145,31 @@ namespace Mono.Debugging.Soft
 				} else if (obj is StringMirror) {
 					SoftEvaluationContext cx = (SoftEvaluationContext) Context;
 					StringMirror val = (StringMirror) obj;
-					FieldInfo rfield = typeof(string).GetField (field.Name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+					FieldInfo rfield = typeof(string).GetField (fieldInfo.Name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 					return cx.Session.VirtualMachine.CreateValue (rfield.GetValue (val.Value));
 				} else {
 					SoftEvaluationContext cx = (SoftEvaluationContext) Context;
 					PrimitiveValue val = (PrimitiveValue) obj;
 					if (val.Value == null)
 						return null;
-					FieldInfo rfield = val.Value.GetType ().GetField (field.Name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+					FieldInfo rfield = val.Value.GetType ().GetField (fieldInfo.Name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 					return cx.Session.VirtualMachine.CreateValue (rfield.GetValue (val.Value));
 				}
 			}
 			set {
 				if (obj == null)
-					declaringType.SetValue (field, (Value)value);
+					declaringType.SetValue (fieldInfo, (Value)value);
 				else if (obj is ObjectMirror) {
 					if (batch != null)
 						batch.Invalidate ();
-					((ObjectMirror)obj).SetValue (field, (Value)value);
+					((ObjectMirror)obj).SetValue (fieldInfo, (Value)value);
 				}
 				else if (obj is StructMirror) {
 					StructMirror sm = (StructMirror)obj;
 					int idx = 0;
 					foreach (FieldInfoMirror f in sm.Type.GetFields ()) {
 						if (f.IsStatic) continue;
-						if (f == field)
+						if (f == fieldInfo)
 							break;
 						idx++;
 					}
@@ -187,7 +187,7 @@ namespace Mono.Debugging.Soft
 
 		internal string [] GetTupleElementNames ()
 		{
-			return GetTupleElementNames (field.GetCustomAttributes (true));
+			return GetTupleElementNames (fieldInfo.GetCustomAttributes (true));
 		}
 
 		internal static string [] GetTupleElementNames (CustomAttributeDataMirror [] attrs)
